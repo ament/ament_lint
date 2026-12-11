@@ -2,8 +2,8 @@
 Changelog for package ament_cpplint
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+0.22.0 (2026-12-11)
+-------------------
 * Add c++20 headers to cpplint (`#611 <https://github.com/ament/ament_lint/issues/611>`_)
   Co-authored-by: Alexis Tsogias <a.tsogias@cellumation.com>
 * Drop deprecated sre_compile usage (`#610 <https://github.com/ament/ament_lint/issues/610>`_)

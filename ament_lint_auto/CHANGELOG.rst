@@ -2,8 +2,8 @@
 Changelog for package ament_lint_auto
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+0.22.0 (2026-12-11)
+-------------------
 * Deprecate ament_cmake_cppcheck and stop running it from ament_lint_auto. (`#609 <https://github.com/ament/ament_lint/issues/609>`_)
   ament_cppcheck has been effectively dead since 2022, when it
   disabled itself for cppcheck 2.x due to very long scan times.
