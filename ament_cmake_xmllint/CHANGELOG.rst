@@ -2,6 +2,9 @@
 Changelog for package ament_cmake_xmllint
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 0.21.4 (2026-10-22)
 -------------------
 

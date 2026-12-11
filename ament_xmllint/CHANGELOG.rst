@@ -2,6 +2,9 @@
 Changelog for package ament_xmllint
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 0.21.4 (2026-10-22)
 -------------------
 * Adding a timeout and graceful handling when schema download fails (`#597 <https://github.com/ament/ament_lint//issues/597>`_)
