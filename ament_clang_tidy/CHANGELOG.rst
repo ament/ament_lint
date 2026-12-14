@@ -2,6 +2,11 @@
 Changelog for package ament_clang_tidy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* remove AMENT_IGNORE check in clang-tidy when looking for compilation db (`#441 <https://github.com/ament/ament_lint/issues/441>`_) (`#614 <https://github.com/ament/ament_lint/issues/614>`_)
+* Contributors: Alberto Soragna, Guilhem Saurel
+
 0.12.15 (2026-02-13)
 --------------------
 
