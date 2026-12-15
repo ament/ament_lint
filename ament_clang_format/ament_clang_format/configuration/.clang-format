@@ -15,6 +15,23 @@ ColumnLimit: 100
 ConstructorInitializerIndentWidth: 0
 ContinuationIndentWidth: 2
 DerivePointerAlignment: false
+# Approximates cpplint's include order
+SortIncludes: CaseInsensitive
+IncludeIsMainRegex: '([-_](test|regtest|unittest))?$'  # Main header ends up at priority 0
+IncludeCategories:
+  # Angle includes with C++ header extensions are not system headers
+  - Regex: '^<[^>]+\.(hpp|hh|hxx|h\+\+)>$'
+    Priority: 3
+  # C++ std: extensionless, lowercase (<vector>, <unordered_map>)
+  - Regex: '^<[a-z][a-z0-9_]*>$'
+    Priority: 2
+    CaseSensitive: true
+  # Every other <...> counts as a C system header
+  - Regex: '^<.*>$'
+    Priority: 1
+  # Everything else ("...")
+  - Regex: '.*'
+    Priority: 3
 PointerAlignment: Middle
 ReflowComments: false
 ...
