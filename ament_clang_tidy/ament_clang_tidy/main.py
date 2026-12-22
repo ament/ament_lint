@@ -63,13 +63,6 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
         type=int,
         default=1,
         help='number of clang-tidy jobs to run in parallel')
-    parser.add_argument(
-        '--extra-arg',
-        type=str,
-        action='append',
-        dest='extra_arg',
-        default=None,
-        help='Additional argument to append to the compiler command line')
 
     # not using a file handle directly
     # in order to prevent leaving an empty file when something fails early
@@ -96,6 +89,13 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
         '--system-headers',
         action='store_true',
         help='Displays errors from all system headers')
+    parser.add_argument(
+        '--extra-arg',
+        action='append',
+        metavar='ARG',
+        help='Additional argument to append to the compiler command line. '
+             'Can be passed multiple times. Use the "--extra-arg=<ARG>" form '
+             'for values starting with a dash, e.g. --extra-arg=-std=c++17')
     parser.add_argument(
         '--packages-select', nargs='*', metavar='PKG_NAME',
         help='Only process a subset of packages')
@@ -167,9 +167,8 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
             cmd.append('--quiet')
         if args.system_headers:
             cmd.append('--system-headers')
-        if args.extra_arg:
-            for arg in args.extra_arg:
-                cmd.append('--extra-arg=' + arg)
+        for extra_arg in args.extra_arg or []:
+            cmd.append('--extra-arg=%s' % extra_arg)
 
         def is_gtest_source(file_name):
             if file_name == 'gtest_main.cc' or file_name == 'gtest-all.cc' \

@@ -49,3 +49,31 @@ def test_clang_tidy_execution():
         ) as compile_commands_path:
             rc = main(argv=['ament_clang_tidy', str(compile_commands_path)])
             assert rc == 0, 'Clang tidy found issues'
+
+
+def test_clang_tidy_extra_arg():
+    """Test that --extra-arg is forwarded to the compiler command line."""
+    source = (
+        '#ifndef EXTRA_ARG_DEFINE\n'
+        '#error "missing define"\n'
+        '#endif\n'
+        'int main() { return 0; }'
+    )
+    with TempFileWriter(source, 'test.cpp') as temp_file_path:
+        temp_dir = Path(temp_file_path).parent
+
+        compile_commands = [
+            {
+                'directory': str(temp_dir),
+                'command': 'c++ -c %s' % temp_file_path,
+                'file': str(temp_file_path),
+            }
+        ]
+        with TempFileWriter(
+            json.dumps(compile_commands), 'compile_commands.json'
+        ) as compile_commands_path:
+            rc = main(argv=[str(compile_commands_path)])
+            assert rc == 1, 'Expected an error without the extra argument'
+
+            rc = main(argv=[str(compile_commands_path), '--extra-arg=-DEXTRA_ARG_DEFINE'])
+            assert rc == 0, 'Clang tidy found issues'
