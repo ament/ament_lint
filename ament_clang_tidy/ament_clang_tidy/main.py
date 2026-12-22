@@ -205,15 +205,17 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
             if is_unittest_source(package_name, item['file']):
                 continue
 
-            files.append(item['file'])
-            full_cmd = cmd + [item['file']]
-            async_outputs.append(pool.apply_async(start_subprocess, (full_cmd,)))
+            # relative paths are relative to the directory of the entry
+            file_path = os.path.normpath(os.path.join(item['directory'], item['file']))
+            files.append(file_path)
+            full_cmd = cmd + [file_path]
+            async_outputs.append(
+                (item['directory'], pool.apply_async(start_subprocess, (full_cmd,))))
 
-        output = ''
-        for async_output in async_outputs:
-            output += async_output.get()
+        outputs = [
+            (directory, async_output.get()) for directory, async_output in async_outputs]
 
-        return (files, output)
+        return (files, outputs)
 
     files = []
     outputs = []
@@ -221,9 +223,9 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
         package_dir = os.path.dirname(compilation_db)
         package_name = os.path.basename(package_dir)
         print(f"found compilation database for package '{package_name}' at '{compilation_db}'")
-        (source_files, output) = invoke_clang_tidy(compilation_db)
+        (source_files, package_outputs) = invoke_clang_tidy(compilation_db)
         files += source_files
-        outputs.append(output)
+        outputs += package_outputs
     pool.close()
     pool.join()
 
@@ -232,20 +234,22 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
     for filename in files:
         report[filename] = []
 
-    error_re = re.compile('(/.*?\\.(?:%s)):(\\d+):(\\d+): (?:warning:|error:)' %
+    error_re = re.compile('(.+?\\.(?:%s)):(\\d+):(\\d+): (?:warning:|error:)' %
                           '|'.join(extensions))
 
-    current_file = None
-    new_file = None
-    data = {}
-
-    for output in outputs:
+    for directory, output in outputs:
+        if not output:
+            continue
         print(output)
+        current_file = None
+        data = {}
         for line in output.splitlines():
             # error found
-            match = error_re.search(line)
+            match = error_re.match(line)
             if match:
-                new_file = match.group(1)
+                # clang-tidy reports paths as they appear in the compilation
+                # database, which may be relative to the directory of the entry
+                new_file = os.path.normpath(os.path.join(directory, match.group(1)))
                 if current_file is not None:
                     report[current_file].append(copy.deepcopy(data))
                     data.clear()

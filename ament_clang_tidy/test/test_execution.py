@@ -77,3 +77,30 @@ def test_clang_tidy_extra_arg():
 
             rc = main(argv=[str(compile_commands_path), '--extra-arg=-DEXTRA_ARG_DEFINE'])
             assert rc == 0, 'Clang tidy found issues'
+
+
+def test_clang_tidy_relative_path():
+    """Test that issues reported with a relative path are not missed."""
+    with TempFileWriter('#error "always fails"', 'test.cpp') as temp_file_path:
+        temp_dir = Path(temp_file_path).parent
+
+        compile_commands = [
+            {
+                'directory': str(temp_dir),
+                'command': 'c++ -c test.cpp',
+                'file': 'test.cpp',
+            }
+        ]
+        with TempFileWriter(
+            json.dumps(compile_commands), 'compile_commands.json'
+        ) as compile_commands_path:
+            xunit_file = Path(compile_commands_path).parent / 'result.xunit.xml'
+            try:
+                rc = main(argv=[str(compile_commands_path), '--xunit-file', str(xunit_file)])
+                xml = xunit_file.read_text()
+            finally:
+                xunit_file.unlink(missing_ok=True)
+            assert rc == 1, 'Expected clang tidy to find an issue'
+            assert 'failures="1"' in xml
+            assert 'tests="1"' in xml
+            assert str(temp_file_path) in xml
