@@ -17,6 +17,7 @@ from pathlib import Path
 
 from ament_clang_tidy.main import is_unittest_source
 from ament_clang_tidy.main import main
+from ament_clang_tidy.main import relative_path
 from ament_lint.test_helpers import TempFileWriter
 
 
@@ -28,6 +29,17 @@ def test_is_unittest_source():
         package, '/workspace/src/ament_clang_tidy/test/test_execution.cpp')
     assert not is_unittest_source(
         package, r'C:\workspace\src\ament_clang_tidy\src\main.cpp')
+
+
+def test_relative_path(monkeypatch):
+    assert relative_path(str(Path.cwd() / 'src' / 'main.cpp')) == str(Path('src') / 'main.cpp')
+
+    def raise_value_error(path):
+        raise ValueError("path is on mount 'C:', start on mount 'W:'")
+
+    # on Windows, relpath() raises if the path is on a different drive
+    monkeypatch.setattr('os.path.relpath', raise_value_error)
+    assert relative_path(r'C:\workspace\src\main.cpp') == r'C:\workspace\src\main.cpp'
 
 
 def test_clang_tidy_execution():

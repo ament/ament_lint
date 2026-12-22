@@ -317,6 +317,15 @@ def filter_packages_select(compilation_db_paths, packages):
     return list(filter(package_test, compilation_db_paths))
 
 
+def relative_path(path):
+    """Return the path relative to the current directory, if there is one."""
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        # on Windows there is no relative path to a file on another drive
+        return path
+
+
 def find_error_message(data):
     return data[data.rfind(':') + 2:]
 
@@ -386,7 +395,7 @@ def get_xunit_content(report, testname, elapsed):
     data = {
         'escaped_files': escape(
             ''.join(['\n* %s' % r for r in sorted(map(
-                os.path.relpath, report.keys()
+                relative_path, report.keys()
             ))])),
     }
     xml += """  <system-out>Checked files:%(escaped_files)s</system-out>
