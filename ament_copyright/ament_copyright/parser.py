@@ -257,7 +257,7 @@ def is_comment_line(content, index):
     # skip over optional BOM
     if index == 0 and content[0] == '\ufeff':
         index = 1
-    return content[index] == '#' or content[index:index + 1] == '//'
+    return content[index] == '#' or content[index:index + 2] == '//'
 
 
 def is_coding_line(content, index):
