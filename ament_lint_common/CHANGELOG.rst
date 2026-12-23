@@ -2,6 +2,9 @@
 Changelog for package ament_lint_common
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 0.22.0 (2026-12-11)
 -------------------
 * Deprecate ament_cmake_cppcheck and stop running it from ament_lint_auto. (`#609 <https://github.com/ament/ament_lint/issues/609>`_)

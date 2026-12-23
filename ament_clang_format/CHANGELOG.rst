@@ -2,6 +2,39 @@
 Changelog for package ament_clang_format
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Improve include sorting compatibility with ament_cpplint (`#613 <https://github.com/ament/ament_lint/issues/613>`_)
+  * Improve include sorting compatibility with ament_cpplint
+  Previously, with the Google base style, <rclcpp/rclcpp.hpp> was grouped
+  with C++ standard headers like <vector>. This PR groups them with the
+  last block. This improves compatibility with ament_cpplint.
+  Before:
+  #include "my_pkg/foo.hpp"
+  #include <math.h>
+  #include <stdio.h>
+  #include <boost/optional.hpp>
+  #include <my_pkg/my_node.hpp>
+  #include <my_pkg/utils.hpp>
+  #include <string>
+  #include <vector>
+  After:
+  #include "my_pkg/foo.hpp"
+  #include <math.h>
+  #include <stdio.h>
+  #include <string>
+  #include <vector>
+  #include "my_pkg/my_node.hpp"
+  #include "my_pkg/utils.hpp"
+  #include <boost/optional.hpp>
+  #include <rclcpp/rclcpp.hpp>
+  #include <sensor_msgs/msg/image.hpp>
+  Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+  * Add unittests for include ordering
+  ---------
+  Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+* Contributors: Ramon Wijnands
+
 0.22.0 (2026-12-11)
 -------------------
 
