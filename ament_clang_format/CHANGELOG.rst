@@ -2,8 +2,8 @@
 Changelog for package ament_clang_format
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+0.22.1 (2026-12-23)
+-------------------
 * Improve include sorting compatibility with ament_cpplint (`#613 <https://github.com/ament/ament_lint/issues/613>`_)
   * Improve include sorting compatibility with ament_cpplint
   Previously, with the Google base style, <rclcpp/rclcpp.hpp> was grouped
