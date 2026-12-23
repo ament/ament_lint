@@ -16,6 +16,9 @@ from ament_copyright import UNKNOWN_IDENTIFIER
 from ament_copyright.parser import FileDescriptor
 from ament_copyright.parser import get_comment_block
 from ament_copyright.parser import get_multiline_comment_block
+from ament_copyright.parser import is_comment_line
+from ament_copyright.parser import parse_file
+from ament_copyright.parser import scan_past_coding_and_shebang_lines
 from ament_copyright.parser import scan_past_empty_lines
 from ament_copyright.parser import search_copyright_information
 from ament_copyright.parser import split_template
@@ -404,3 +407,41 @@ def test_get_multiline_comment_block_xmlstyle_prefixed():
     block = get_multiline_comment_block(commented_content, index)
     assert block is not None
     assert block == '\n'.join(['aaa', 'bbb', 'ccc'])
+
+
+def test_is_comment_line():
+    """Test detecting '#' and '//' comment lines including optional BOM."""
+    assert is_comment_line('# -*- coding: utf-8 -*-\n', 0)
+    assert is_comment_line('// -*- coding: utf-8 -*-\n', 0)
+    assert is_comment_line('\ufeff// -*- coding: utf-8 -*-\n', 0)
+    assert not is_comment_line('/ not a comment\n', 0)
+    assert not is_comment_line('int main() {}\n', 0)
+
+
+def test_scan_past_coding_and_shebang_lines_cpp():
+    """Test skipping '//' coding lines and optional BOM before a header."""
+    content = '// -*- coding: utf-8 -*-\n\n// Copyright 2026 Example Corp.\n'
+    index = scan_past_coding_and_shebang_lines(content)
+    assert index == 25
+    assert content[index:] == '\n// Copyright 2026 Example Corp.\n'
+
+    bom_content = '\ufeff' + content
+    bom_index = scan_past_coding_and_shebang_lines(bom_content)
+    assert bom_index == 26
+    assert bom_content[bom_index:] == '\n// Copyright 2026 Example Corp.\n'
+
+
+def test_parse_file_with_cpp_coding_line(tmp_path):
+    """Test parsing copyright header after a '//' coding line and blank line."""
+    cpp_file = tmp_path / 'sample.cpp'
+    cpp_file.write_text(
+        '// -*- coding: utf-8 -*-\n'
+        '\n'
+        '// Copyright 2026 Example Corp.\n'
+        '//\n'
+        '// Licensed under the Apache License, Version 2.0 (the "License");\n'
+    )
+    fd = parse_file(str(cpp_file), licenses={}, known_copyrights={})
+    assert len(fd.copyrights) == 1
+    assert fd.copyrights[0].name == 'Example Corp.'
+    assert fd.copyrights[0].year_range == '2026'
