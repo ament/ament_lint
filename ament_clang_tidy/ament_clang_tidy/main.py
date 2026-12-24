@@ -90,6 +90,13 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
         action='store_true',
         help='Displays errors from all system headers')
     parser.add_argument(
+        '--extra-arg',
+        action='append',
+        metavar='ARG',
+        help='Additional argument to append to the compiler command line. '
+             'Can be passed multiple times. Use the "--extra-arg=<ARG>" form '
+             'for values starting with a dash, e.g. --extra-arg=-std=c++17')
+    parser.add_argument(
         '--packages-select', nargs='*', metavar='PKG_NAME',
         help='Only process a subset of packages')
     parser.add_argument(
@@ -160,6 +167,8 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
             cmd.append('--quiet')
         if args.system_headers:
             cmd.append('--system-headers')
+        for extra_arg in args.extra_arg or []:
+            cmd.append('--extra-arg=%s' % extra_arg)
 
         def is_gtest_source(file_name):
             if file_name == 'gtest_main.cc' or file_name == 'gtest-all.cc' \
@@ -196,15 +205,17 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
             if is_unittest_source(package_name, item['file']):
                 continue
 
-            files.append(item['file'])
-            full_cmd = cmd + [item['file']]
-            async_outputs.append(pool.apply_async(start_subprocess, (full_cmd,)))
+            # relative paths are relative to the directory of the entry
+            file_path = os.path.normpath(os.path.join(item['directory'], item['file']))
+            files.append(file_path)
+            full_cmd = cmd + [file_path]
+            async_outputs.append(
+                (item['directory'], pool.apply_async(start_subprocess, (full_cmd,))))
 
-        output = ''
-        for async_output in async_outputs:
-            output += async_output.get()
+        outputs = [
+            (directory, async_output.get()) for directory, async_output in async_outputs]
 
-        return (files, output)
+        return (files, outputs)
 
     files = []
     outputs = []
@@ -212,9 +223,9 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
         package_dir = os.path.dirname(compilation_db)
         package_name = os.path.basename(package_dir)
         print(f"found compilation database for package '{package_name}' at '{compilation_db}'")
-        (source_files, output) = invoke_clang_tidy(compilation_db)
+        (source_files, package_outputs) = invoke_clang_tidy(compilation_db)
         files += source_files
-        outputs.append(output)
+        outputs += package_outputs
     pool.close()
     pool.join()
 
@@ -223,20 +234,22 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
     for filename in files:
         report[filename] = []
 
-    error_re = re.compile('(/.*?\\.(?:%s)):(\\d+):(\\d+): (?:warning:|error:)' %
+    error_re = re.compile('(.+?\\.(?:%s)):(\\d+):(\\d+): (?:warning:|error:)' %
                           '|'.join(extensions))
 
-    current_file = None
-    new_file = None
-    data = {}
-
-    for output in outputs:
+    for directory, output in outputs:
+        if not output:
+            continue
         print(output)
+        current_file = None
+        data = {}
         for line in output.splitlines():
             # error found
-            match = error_re.search(line)
+            match = error_re.match(line)
             if match:
-                new_file = match.group(1)
+                # clang-tidy reports paths as they appear in the compilation
+                # database, which may be relative to the directory of the entry
+                new_file = os.path.normpath(os.path.join(directory, match.group(1)))
                 if current_file is not None:
                     report[current_file].append(copy.deepcopy(data))
                     data.clear()
@@ -302,6 +315,15 @@ def filter_packages_select(compilation_db_paths, packages):
         package_name = os.path.basename(os.path.dirname(compilation_db_paths))
         return (package_name in packages)
     return list(filter(package_test, compilation_db_paths))
+
+
+def relative_path(path):
+    """Return the path relative to the current directory, if there is one."""
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        # on Windows there is no relative path to a file on another drive
+        return path
 
 
 def find_error_message(data):
@@ -373,7 +395,7 @@ def get_xunit_content(report, testname, elapsed):
     data = {
         'escaped_files': escape(
             ''.join(['\n* %s' % r for r in sorted(map(
-                os.path.relpath, report.keys()
+                relative_path, report.keys()
             ))])),
     }
     xml += """  <system-out>Checked files:%(escaped_files)s</system-out>
