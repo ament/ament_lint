@@ -416,6 +416,10 @@ def test_is_comment_line():
     assert is_comment_line('\ufeff// -*- coding: utf-8 -*-\n', 0)
     assert not is_comment_line('/ not a comment\n', 0)
     assert not is_comment_line('int main() {}\n', 0)
+    # an index at the end of the content is not a comment line
+    assert not is_comment_line('', 0)
+    assert not is_comment_line('\ufeff', 0)
+    assert not is_comment_line('// foo\n', 7)
 
 
 def test_scan_past_coding_and_shebang_lines_cpp():
@@ -429,6 +433,18 @@ def test_scan_past_coding_and_shebang_lines_cpp():
     bom_index = scan_past_coding_and_shebang_lines(bom_content)
     assert bom_index == 26
     assert bom_content[bom_index:] == '\n// Copyright 2026 Example Corp.\n'
+
+
+def test_scan_past_coding_and_shebang_lines_only():
+    """Test content consisting only of coding and shebang lines."""
+    for content in (
+        '',
+        '#!/usr/bin/env python3\n',
+        '#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n',
+        '// -*- coding: utf-8 -*-\n',
+        '// -*- coding: utf-8 -*-',
+    ):
+        assert scan_past_coding_and_shebang_lines(content) == len(content)
 
 
 def test_parse_file_with_cpp_coding_line(tmp_path):
