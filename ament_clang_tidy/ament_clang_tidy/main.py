@@ -20,6 +20,7 @@ import copy
 import json
 from multiprocessing.pool import ThreadPool
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -31,6 +32,17 @@ from xml.sax.saxutils import quoteattr
 
 from ament_lint.filesystem_helpers import find_executable
 import yaml
+
+
+# The checks which are used when neither a config file is passed nor a
+# .clang-tidy file is found for a source file.
+# These used to be the default of clang-tidy itself before LLVM 22.
+DEFAULT_CHECKS = 'clang-diagnostic-*,clang-analyzer-*'
+
+
+def has_clang_tidy_file(file_path):
+    """Return whether a .clang-tidy file exists in a parent directory of the file."""
+    return any((d / '.clang-tidy').is_file() for d in Path(os.path.abspath(file_path)).parents)
 
 
 def is_unittest_source(package, file_path):
@@ -50,7 +62,9 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
         metavar='path',
         default=None,
         dest='config_file',
-        help='The config file')
+        help='The config file. If not passed, and no ".clang-tidy" file is found in '
+             'a parent directory of a source file, the checks "%s" are used' %
+             DEFAULT_CHECKS)
     parser.add_argument(
         'paths',
         nargs='*',
@@ -89,6 +103,13 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
         '--system-headers',
         action='store_true',
         help='Displays errors from all system headers')
+    parser.add_argument(
+        '--extra-arg',
+        action='append',
+        metavar='ARG',
+        help='Additional argument to append to the compiler command line. '
+             'Can be passed multiple times. Use the "--extra-arg=<ARG>" form '
+             'for values starting with a dash, e.g. --extra-arg=-std=c++17')
     parser.add_argument(
         '--packages-select', nargs='*', metavar='PKG_NAME',
         help='Only process a subset of packages')
@@ -160,6 +181,8 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
             cmd.append('--quiet')
         if args.system_headers:
             cmd.append('--system-headers')
+        for extra_arg in args.extra_arg or []:
+            cmd.append('--extra-arg=%s' % extra_arg)
 
         def is_gtest_source(file_name):
             if file_name == 'gtest_main.cc' or file_name == 'gtest-all.cc' \
@@ -168,20 +191,24 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
             return False
 
         def start_subprocess(full_cmd):
+            returncode = 0
             output = ''
+            errors = ''
             try:
                 output = subprocess.check_output(
                     full_cmd,
-                    stderr=subprocess.DEVNULL
+                    stderr=subprocess.PIPE
                 ).decode()
             except subprocess.CalledProcessError as e:
                 print('The invocation of "%s" failed with error code %d: %s' %
                       (os.path.basename(clang_tidy_bin), e.returncode, e),
                       file=sys.stderr)
+                returncode = e.returncode
                 # Attempt to recover output, if any was found (eg - if
                 # WarningsAsErrors was specified in the config file).
                 output = e.output.decode('utf-8')
-            return output
+                errors = e.stderr.decode('utf-8')
+            return (returncode, output, errors)
 
         files = []
         async_outputs = []
@@ -196,15 +223,23 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
             if is_unittest_source(package_name, item['file']):
                 continue
 
-            files.append(item['file'])
-            full_cmd = cmd + [item['file']]
-            async_outputs.append(pool.apply_async(start_subprocess, (full_cmd,)))
+            # relative paths are relative to the directory of the entry
+            file_path = os.path.normpath(os.path.join(item['directory'], item['file']))
+            files.append(file_path)
+            full_cmd = list(cmd)
+            if args.config_file is None and not has_clang_tidy_file(file_path):
+                # do not rely on the default checks of clang-tidy, which depend
+                # on its version and may even be empty
+                full_cmd.append('--checks=%s' % DEFAULT_CHECKS)
+            full_cmd.append(file_path)
+            async_outputs.append(
+                (file_path, item['directory'], pool.apply_async(start_subprocess, (full_cmd,))))
 
-        output = ''
-        for async_output in async_outputs:
-            output += async_output.get()
+        outputs = [
+            (file_path, directory, async_output.get())
+            for file_path, directory, async_output in async_outputs]
 
-        return (files, output)
+        return (files, outputs)
 
     files = []
     outputs = []
@@ -212,9 +247,9 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
         package_dir = os.path.dirname(compilation_db)
         package_name = os.path.basename(package_dir)
         print(f"found compilation database for package '{package_name}' at '{compilation_db}'")
-        (source_files, output) = invoke_clang_tidy(compilation_db)
+        (source_files, package_outputs) = invoke_clang_tidy(compilation_db)
         files += source_files
-        outputs.append(output)
+        outputs += package_outputs
     pool.close()
     pool.join()
 
@@ -223,20 +258,21 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
     for filename in files:
         report[filename] = []
 
-    error_re = re.compile('(/.*?\\.(?:%s)):(\\d+):(\\d+): (?:warning:|error:)' %
+    error_re = re.compile('(.+?\\.(?:%s)):(\\d+):(\\d+): (?:warning:|error:)' %
                           '|'.join(extensions))
 
-    current_file = None
-    new_file = None
-    data = {}
-
-    for output in outputs:
-        print(output)
+    for file_path, directory, (returncode, output, errors) in outputs:
+        if output:
+            print(output)
+        current_file = None
+        data = {}
         for line in output.splitlines():
             # error found
-            match = error_re.search(line)
+            match = error_re.match(line)
             if match:
-                new_file = match.group(1)
+                # clang-tidy reports paths as they appear in the compilation
+                # database, which may be relative to the directory of the entry
+                new_file = os.path.normpath(os.path.join(directory, match.group(1)))
                 if current_file is not None:
                     report[current_file].append(copy.deepcopy(data))
                     data.clear()
@@ -251,6 +287,16 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[None, 1]:
                 data['code_correct_rec'] = data.get('code_correct_rec', '') + line + '\n'
         if current_file is not None:
             report[current_file].append(copy.deepcopy(data))
+        elif returncode != 0:
+            # clang-tidy failed without reporting any issue (e.g. because no
+            # checks are enabled), which means that the file was not checked
+            print(errors, file=sys.stderr)
+            report[file_path].append({
+                'line_no': 0,
+                'offset_in_line': 0,
+                'error_msg': 'clang-tidy failed with error code %d: %s' %
+                             (returncode, errors.strip()),
+            })
 
     if args.xunit_file:
         folder_name = os.path.basename(os.path.dirname(args.xunit_file))
@@ -302,6 +348,15 @@ def filter_packages_select(compilation_db_paths, packages):
         package_name = os.path.basename(os.path.dirname(compilation_db_paths))
         return (package_name in packages)
     return list(filter(package_test, compilation_db_paths))
+
+
+def relative_path(path):
+    """Return the path relative to the current directory, if there is one."""
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        # on Windows there is no relative path to a file on another drive
+        return path
 
 
 def find_error_message(data):
@@ -373,7 +428,7 @@ def get_xunit_content(report, testname, elapsed):
     data = {
         'escaped_files': escape(
             ''.join(['\n* %s' % r for r in sorted(map(
-                os.path.relpath, report.keys()
+                relative_path, report.keys()
             ))])),
     }
     xml += """  <system-out>Checked files:%(escaped_files)s</system-out>

@@ -15,9 +15,10 @@
 #
 # Add a test to check the code for compliance with clang_tidy.
 #
-# The default configuration file for clang-tidy is located at
-# configuration/.clang-tidy within the ament_clang_tidy directory
-# The default configuration file can be either overridden by the
+# By default, clang-tidy uses the closest .clang-tidy file in a parent
+# directory of each source file, and ament_clang_tidy falls back to a
+# default set of checks if there is none.
+# A configuration file can be passed either by the
 # argument 'CONFIG_FILE' or by a global variable named
 # 'ament_cmake_clang_tidy_CONFIG_FILE'
 # The 'CONFIG_FILE' argument takes priority over

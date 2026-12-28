@@ -19,7 +19,7 @@ have already been installed. ``compile_commands.json`` files should have already
     ament_clang_tidy [-h] [--config path] [--explain-config]
                      [--export-fixes EXPORT_FIXES] [--fix-errors]
                      [--header-filter HEADER_FILTER] [--quiet]
-                     [--system-headers] [--jobs N]
+                     [--system-headers] [--extra-arg ARG] [--jobs N]
                      [--packages-select [PKG_NAME [PKG_NAME ...]]]
                      [--xunit-file XUNIT_FILE]
                      [paths [paths ...]]
@@ -30,6 +30,10 @@ If ``<paths>`` is a directory, it will be recursively searched for
 "compile_commands.json" file.
 
 The ``--config`` allows you to set the path to the .clang-tidy file to use.
+If it is not passed, clang-tidy uses the closest ``.clang-tidy`` file in a
+parent directory of each source file.
+If there is none either, the checks ``clang-diagnostic-*,clang-analyzer-*``
+are used.
 
 The ``--explain-config`` option will explain the origin of the enabled
 configuration checks.
@@ -49,6 +53,11 @@ applied in place.
 
 The ``--system-headers`` option will display errors from all system header
 files.
+
+The ``--extra-arg`` option will append an additional argument to the compiler
+command line used by clang-tidy.  It can be passed multiple times.  Arguments
+starting with a dash must use the ``=`` form, e.g.
+``--extra-arg=-std=c++17``.
 
 The ``--jobs`` option will control the number of clang-tidy jobs to run in
 parallel.
