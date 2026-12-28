@@ -270,12 +270,17 @@ def get_xunit_content(report, testname, elapsed):
     for (filename, diff_lines) in report:
 
         if diff_lines:
+            line_count = (
+                len(diff_lines.splitlines())
+                if isinstance(diff_lines, str)
+                else len(diff_lines)
+            )
             # report any diff as a failing testcase
             data = {
                 'quoted_location': quoteattr(filename),
                 'testname': testname,
                 'quoted_message': quoteattr(
-                    'Diff with %d lines' % len(diff_lines)
+                    'Diff with %d lines' % line_count
                 ),
                 'cdata': ''.join(diff_lines),
             }

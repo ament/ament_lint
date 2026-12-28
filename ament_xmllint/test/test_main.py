@@ -19,6 +19,7 @@ import shutil
 import urllib.request
 
 from ament_xmllint.main import get_local_schema_path
+from ament_xmllint.main import get_xunit_content
 from ament_xmllint.main import main
 import pytest
 
@@ -110,3 +111,21 @@ def test_interrupted_schema_download_is_not_cached(tmp_path, monkeypatch):
 
     assert get_local_schema_path(SCHEMA_URL, str(tmp_path), set()) == SCHEMA_URL
     assert list(tmp_path.iterdir()) == []
+
+
+def test_get_xunit_content_counts_lines_not_characters():
+    """Check that xUnit failure messages count error lines rather than characters."""
+    errors = 'package.xml:3: element bad: validity error\npackage.xml fails to validate\n'
+    xml = get_xunit_content([('package.xml', errors)], 'xmllint', 0.1)
+
+    assert 'message="Diff with 2 lines"' in xml
+    assert 'message="Diff with 73 lines"' not in xml
+    assert errors in xml
+
+
+def test_get_xunit_content_counts_line_sequence():
+    """Check that xUnit failure messages still work for a sequence of lines."""
+    lines = ['line 1\n', 'line 2\n', 'line 3\n']
+    xml = get_xunit_content([('package.xml', lines)], 'xmllint', 0.1)
+
+    assert 'message="Diff with 3 lines"' in xml
