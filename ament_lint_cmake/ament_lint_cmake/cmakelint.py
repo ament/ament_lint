@@ -501,7 +501,9 @@ def ParseArgs(argv):
                 PrintUsage('spaces expects an integer value')
     try:
         if _lint_state.config:
-            try: ParseOptionFile(open(_lint_state.config, 'rU').readlines(), ignore_space)
+            try:
+                with open(_lint_state.config, 'r') as f:
+                    ParseOptionFile(f.readlines(), ignore_space)
             except IOError:
                 pass
         _lint_state.SetFilters(filters)
