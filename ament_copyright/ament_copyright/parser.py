@@ -255,9 +255,9 @@ def get_index_of_next_line(content, index):
 
 def is_comment_line(content, index):
     # skip over optional BOM
-    if index == 0 and content[0] == '\ufeff':
+    if index == 0 and content.startswith('\ufeff'):
         index = 1
-    return content[index] == '#' or content[index:index + 1] == '//'
+    return content.startswith(('#', '//'), index)
 
 
 def is_coding_line(content, index):
