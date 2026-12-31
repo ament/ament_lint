@@ -51,3 +51,19 @@ def test_lint_error_is_reported(tmp_path):
     source.write_text('int\tmain() { return 0; }\n')
 
     assert main(['--quiet', str(source)]) == 1
+
+
+def test_c_style_cast_is_allowed_in_c_header(tmp_path):
+    code = (
+        '// Copyright 2026 Open Source Robotics Foundation, Inc.\n'
+        '\n'
+        'inline char * cast(void * data) {return (char *)data;}\n'
+    )
+    header = tmp_path / 'cast.h'
+    header.write_text(code)
+    source = tmp_path / 'cast.cpp'
+    source.write_text(code)
+
+    filters = ['--filters=-build/header_guard', '--quiet']
+    assert main(filters + [str(header)]) == 0
+    assert main(filters + [str(source)]) == 1
