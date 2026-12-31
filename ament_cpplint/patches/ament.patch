@@ -1,0 +1,72 @@
+--- a/cpplint.py
++++ b/cpplint.py
+@@ -27,6 +27,8 @@
+ # THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++
++# https://github.com/cpplint/cpplint/blob/2.0.2/cpplint.py
+ 
+ """Does google-lint on c++ files.
+ 
+@@ -3129,7 +3131,7 @@
+         # deciding what these nontrivial things are, so this check is
+         # triggered by namespace size only, which works most of the time.
+         if linenum - self.starting_linenum < 10 and not re.match(
+-            r"^\s*};*\s*(//|/\*).*\bnamespace\b", line
++            r"^\s*};*\s*//.*\bnamespace\b", line
+         ):
+             return
+ 
+@@ -3148,7 +3150,7 @@
+         if self.name:
+             # Named namespace
+             if not re.match(
+-                (r"^\s*};*\s*(//|/\*).*\bnamespace\s+" + re.escape(self.name) + r"[\*/\.\\\s]*$"),
++                (r"^\s*};*\s*//.*\bnamespace\s+" + re.escape(self.name) + r"[\*/\.\\\s]*$"),
+                 line,
+             ):
+                 error(
+@@ -6020,16 +6022,21 @@
+             f'Did you mean "memset({match.group(1)}, 0, {match.group(2)})"?',
+         )
+ 
+-    if re.search(r"\busing namespace\b", line):
+-        if re.search(r"\bliterals\b", line):
+-            error(
+-                filename,
+-                linenum,
+-                "build/namespaces_literals",
+-                5,
+-                "Do not use namespace using-directives.  Use using-declarations instead.",
+-            )
+-        else:
++    # Permit standard namespaces that are designed to be used with a
++    # using-directive, but only in source files.
++    match = re.search(r"\busing namespace\s+((\w|::)+)", line)
++    if match:
++        whitelist = [
++            "std::chrono_literals",
++            "std::complex_literals",
++            "std::literals",
++            "std::literals::chrono_literals",
++            "std::literals::complex_literals",
++            "std::literals::string_literals",
++            "std::placeholders",
++            "std::string_literals",
++        ]
++        if IsHeaderExtension(file_extension) or match.group(1) not in whitelist:
+             error(
+                 filename,
+                 linenum,
+@@ -6649,6 +6656,10 @@
+     # If we see those, don't issue warnings for deprecated casts.
+     remainder = line[match.end(0) :]
+     if re.match(r"^\s*(?:;|const\b|throw\b|final\b|override\b|[=>{),]|->)", remainder):
++        return False
++
++    # Don't warn in C files about C-style casts
++    if os.path.splitext(filename)[1] in [".c", ".h"]:
+         return False
+ 
+     # At this point, all that should be left is actual casts.
