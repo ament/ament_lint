@@ -137,6 +137,11 @@ def main(argv: list[str] = sys.argv[1:]) -> Literal[0, 1]:
         '-whitespace/parens',
         # we allow the developer to decide about whitespace after a semicolon
         '-whitespace/semicolon',
+        # TODO: these checks became stricter in cpplint 2.0, enable them again
+        # once the ROS 2 core packages have been updated
+        '-build/include_subdir',
+        '-build/include_what_you_use',
+        '-whitespace/newline',
     ]
     if args.filters:
         filters += args.filters.split(',')
